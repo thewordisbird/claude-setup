@@ -16,6 +16,24 @@ The goal is to make Claude write code more consistently, with rules a script can
 
 Everything else in `~/.claude` (transcripts, memory, caches, credentials) is ignored on purpose. See `.gitignore`.
 
+## Rules, skills and hooks
+
+Three ways to tell Claude what to do. They differ in when Claude sees them and how firmly they hold.
+
+| | What it is | When Claude sees it | How it holds |
+|---|---|---|---|
+| **Rule** | A standing statement, such as "a migration is its own pull request" | Every session | Claude reads it and usually obeys |
+| **Skill** | A procedure with steps, such as "how to start a ticket" | Only when the task calls for it | Claude reads it then and follows the steps |
+| **Hook** | A script | Never. Claude Code runs it | Enforced every time |
+
+A quick test for where something belongs:
+
+- "Always" or "never" is a rule.
+- "When I ask for X, do these steps" is a skill.
+- "This must never be skipped" is a hook.
+
+The rules here are the lines in `CLAUDE.md`. A rule moves up to a hook when the same mistake happens twice and a script can check it.
+
 ## Hooks
 
 Hooks are run by Claude Code itself, not by the model. The model cannot skip them. A hook reads a small JSON description of the tool call on standard input. Exit code 0 means carry on. Exit code 2 blocks the call and hands the printed message to the model.
