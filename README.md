@@ -8,7 +8,8 @@ The goal is to make Claude write code more consistently, with rules a script can
 
 | Path | What it is |
 |---|---|
-| `CLAUDE.md` | Instructions loaded into every session: how to talk to me, scope, pull request rules, what "done" means |
+| `CLAUDE.md` | Loaded into every session: how to talk to me and when not to act |
+| `rules/` | Standing rules, one topic per file, also loaded into every session: scope, pull requests, done, memory |
 | `settings.json` | Claude Code settings, including which hooks run and when |
 | `hooks/` | Shell scripts Claude Code runs before or after a tool call |
 | `agents/` | Helper agents with their own context |
@@ -32,7 +33,7 @@ A quick test for where something belongs:
 - "When I ask for X, do these steps" is a skill.
 - "This must never be skipped" is a hook.
 
-The rules here are the lines in `CLAUDE.md`. A rule moves up to a hook when the same mistake happens twice and a script can check it.
+The rules here are `CLAUDE.md` and the files in `rules/`. None is scoped to a path, so all of them load at the start of every session. A rule moves up to a hook when the same mistake happens twice and a script can check it.
 
 ## Hooks
 
@@ -75,7 +76,7 @@ The first covers the size check. The second covers the migration and moved-and-e
 - **`create-deferred-ticket`**: file a ticket for work that is being put off.
 - **`review-stack`**: set up multi ticket work as stacked pull requests and walk through the review.
 
-## Rules in `CLAUDE.md` that no script checks yet
+## Rules in `rules/pull-requests.md` that no script checks yet
 
 - Refactors with no file move still go alone, with no behaviour change.
 - Infrastructure and config land before the code that needs them.
