@@ -10,6 +10,8 @@ while IFS= read -r part; do
     echo "Blocked: '$part'. The stash is shared with other sessions. Make a WIP commit, or use: git stash push -u -m <unique-tag>, then git stash apply <sha>." >&2
     exit 2
   fi
-done < <(grep -oE 'git stash[^;&|]*' <<<"$cmd")
+done < <(grep -oE '(^|[;&|(])[[:space:]]*git stash[^;&|]*' <<<"$cmd" | sed -E 's/^[;&|(]?[[:space:]]*//')
+# Only matches where a command can start (line start, or after ; & | or a bracket), so the
+# words inside a message or a file being written do not trigger it.
 
 exit 0

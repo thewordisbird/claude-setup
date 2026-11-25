@@ -99,6 +99,62 @@ Each file defines a helper with its own fresh context and a fixed list of tools.
 
 A rule earns a script when the same mistake happens twice.
 
+## How to tell it is working
+
+Four things to watch. Check them every couple of weeks.
+
+**1. Pull request size.** The share of my merged commits at or under 250 changed lines, counted the way the hook counts.
+
+| Date | Last 60 commits on main | At or under 250 | Median | Largest |
+|---|---|---|---|---|
+| 2026-11-25 (before the hooks) | 60 | 47 (78%) | 69 | 1,520 |
+
+Working looks like: the share goes up and the largest comes down. Run this from the repo to get a new row:
+
+```bash
+git log origin/main --author="$(git config user.name)" -60 --pretty='format:@%h' --numstat -- . \
+  ':(exclude)pnpm-lock.yaml' ':(exclude,glob)**/*.snap' ':(exclude,glob)**/generated/**' \
+  ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/tests/**' \
+  | awk '/^@/ { if (seen) print n; n = 0; seen = 1; next } NF == 3 && $1 != "-" { n += $1 + $2 } END { print n }' \
+  | sort -n | awk '{ a[NR] = $1; if ($1 <= 250) u++ } END { print "commits: " NR "  under 250: " u "  median: " a[int((NR + 1) / 2)] "  largest: " a[NR] }'
+```
+
+**2. Overrides.** Every time a branch is let through, it leaves a line in git config. Many overrides means the limit is wrong or the plans are not splitting work.
+
+```bash
+git config --get-regexp 'branch\..*\.pr-(size|mix)-ok'
+```
+
+**3. What the pull request review still finds.** After `verifier` and `reviewer` have run locally, count the real problems CodeRabbit or a person finds on the pull request. Working looks like: that number falls. If it does not, the local review is not earning its place. Nothing counts this yet. It is a note per pull request for now.
+
+**4. Repeated corrections.** Each time I correct Claude on something I have corrected before, that is a rule that is not holding. It should become a hook, or the rule should be rewritten. Working looks like: this gets rare.
+
+What is not measured: how often the hooks fire. They do not write a log.
+
+## Decision log
+
+What was decided, and why. Newest at the bottom. Things tried and dropped belong here too.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-25 | Start with hooks and a verifier agent, not more written rules | A rule is advice. A hook runs every time. |
+| 2026-11-25 | Pull request limit of 250 changed lines | 13 of my last 60 commits were over, up to 1,520 lines. Those are the ones I do not review critically. |
+| 2026-11-25 | Count comments toward the limit; do not count tests | Comments cost review attention too. Counting tests would push Claude to write fewer. |
+| 2026-11-25 | Check size after every edit as well as at the pull request | A block at the pull request arrives after the code exists. |
+| 2026-11-25 | Dropped: lint after every edit | 5 to 6 seconds per file, passed a deliberately sloppy file, and only worked in six packages. The verifier runs lint once instead. |
+| 2026-11-25 | Keep the guard on bare `git stash` | About 24 bare stash or pop calls in 60 days of sessions. The stash is shared across worktrees. |
+| 2026-11-25 | Dropped: guard against `pnpm install` inside a package | No clear case found in 60 days of sessions, and the draft blocked legitimate installs at a worktree root. |
+| 2026-11-25 | Left out: guard against editing `.env` files and applied migrations | Not checked whether the mistake happens. Add it if it does, twice. |
+| 2026-11-25 | Migration alone, and moved-and-edited, checked at the pull request gate | Both are yes or no checks on a diff. The 90% similarity line leaves room for import path fixes after a move. |
+| 2026-11-25 | No memory notes for a single ticket's work; `cleanup` deletes them | The memory index only loads 200 lines and had 219. Finished work is already in git and Linear. Swept 225 notes down to 157. |
+| 2026-11-25 | Ticket plans stay as Linear documents; retired the `hauler-linear-plan` skill | Committing plans to the repo is a process change the team has not agreed. |
+| 2026-11-25 | Nothing about AI coding process is committed to a team repo yet | Wait until a process is written down and the team agrees. |
+| 2026-11-25 | Track `~/.claude` itself as this repo, with an allowlist | No copies or install step. Memory and transcripts stay out because they hold personal details. |
+| 2026-11-25 | Split rules into `rules/`, one topic per file, none path scoped | Per-topic history and easier sharing. Unscoped because a scoped rule is absent during planning. |
+| 2026-11-25 | Review rules live in a `reviewer` agent, not a `REVIEW.md` | The local `/code-review` does not read `REVIEW.md`. Only the hosted review does, from a committed file. |
+| 2026-11-25 | The reviewer reads rules from the files, not its own copy | A copy would drift. |
+| 2026-11-25 | The stash guard only matches where a command can start | It blocked a command that was only writing the words into this README. |
+
 ## Promoting this to a team repo
 
 Everything here is personal on purpose. Nothing about AI coding process gets committed to a shared repo until the team has agreed a process. This table is the list of what moves, and where, when that happens.
