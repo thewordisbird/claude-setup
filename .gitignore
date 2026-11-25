@@ -1,0 +1,10 @@
+# Track only the setup I wrote. Everything else in this folder is Claude Code's own state
+# (transcripts, memory, caches, credentials) and stays out.
+/*
+!/.gitignore
+!/CLAUDE.md
+!/settings.json
+!/hooks/
+!/agents/
+!/skills/
+.DS_Store
