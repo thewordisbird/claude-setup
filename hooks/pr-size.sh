@@ -1,11 +1,11 @@
 #!/bin/bash
 # Checks a branch against main. Exit 2 blocks and shows the message to Claude.
 #   pr-size.sh warn  -> after each edit: size check only.
-#   pr-size.sh gate  -> before 'gh pr create': size check, migration check, moved-and-edited check.
+#   pr-size.sh gate  -> before 'gh pr create': size, migration alone, moved-and-edited, comment check.
 # Size: at most LIMIT changed lines (added + deleted). Not counted: tests, lockfile, snapshots, generated code.
 # Justin's overrides for one branch:
 #   git config branch.<branch>.pr-size-ok "<reason>"   size
-#   git config branch.<branch>.pr-mix-ok  "<reason>"   migration and moved-and-edited checks
+#   git config branch.<branch>.pr-mix-ok  "<reason>"   migration, moved-and-edited and comment checks
 LIMIT=250
 MOVE_MIN=90   # a moved file under this % similarity counts as moved and edited
 mode=$1
@@ -58,8 +58,22 @@ if [ "$mode" = gate ] && [ -z "$(git config "branch.$branch.pr-mix-ok")" ]; then
     mix=1
   fi
 
+  # 4. New comments carry no ticket ids and no TODO. Code files only.
+  bad=$(git diff -U0 "$base" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.prisma' | awk '
+    /^\+\+\+ / { file = substr($2, 3); next }
+    /^@@/ { split($3, h, ","); line = substr(h[1], 2) + 0; next }
+    /^\+/ {
+      if ($0 ~ /(\/\/|\/\*|^\+[[:space:]]*\*).*(PLG-[0-9]+|TODO)/) print "  " file ":" line ": " substr($0, 2)
+      line++
+    }' | cut -c1-160)
+  if [ -n "$bad" ]; then
+    echo "This branch adds comments with a ticket id or a TODO. The ticket goes in the commit message. Deferred work gets a ticket, not a TODO." >&2
+    head -10 <<<"$bad" >&2
+    mix=1
+  fi
+
   if [ -n "$mix" ]; then
-    echo "Stop here. Tell Justin and propose the split. Do not open the pull request until he answers." >&2
+    echo "Stop here. Tell Justin what was found and how you would fix it. Do not open the pull request until he answers." >&2
     echo "Also show Justin this line, word for word. To allow it on this one branch, he runs: git config branch.$branch.pr-mix-ok \"<reason>\"" >&2
     fail=1
   fi

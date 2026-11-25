@@ -9,7 +9,7 @@ The goal is to make Claude write code more consistently, with rules a script can
 | Path | What it is |
 |---|---|
 | `CLAUDE.md` | Loaded into every session: how to talk to me and when not to act |
-| `rules/` | Standing rules, one topic per file, also loaded into every session: scope, pull requests, done, memory |
+| `rules/` | Standing rules, one topic per file, also loaded into every session: scope, pull requests, comments, done, memory |
 | `settings.json` | Claude Code settings, including which hooks run and when |
 | `hooks/` | Shell scripts Claude Code runs before or after a tool call |
 | `agents/` | Helper agents with their own context |
@@ -43,13 +43,14 @@ Hooks are run by Claude Code itself, not by the model. The model cannot skip the
 |---|---|---|
 | `guard-bash.sh` | Before every shell command | Blocks a bare `git stash` or `git stash pop`. The stash is shared across worktrees, so one session can pop another's changes. |
 | `pr-size.sh warn` | After every file edit | Stops Claude once the branch passes 250 changed lines against main |
-| `pr-size.sh gate` | Before `gh pr create` | Blocks the pull request if any of the three checks below fail |
+| `pr-size.sh gate` | Before `gh pr create` | Blocks the pull request if any of the four checks below fail |
 
-The three checks at the gate:
+The four checks at the gate:
 
 1. **Size.** At most 250 changed lines (added plus deleted). Tests, the lockfile, snapshots and generated code are not counted.
 2. **Migration alone.** A diff that touches `prisma/migrations/` may only touch that and `.prisma` schema files.
 3. **Moved and edited.** A file that is moved or renamed must stay at least 90% the same. Moves go in their own pull request.
+4. **Comments.** No added comment in a code file may contain a ticket id or a `TODO`. Strings and existing comments are left alone.
 
 ### Letting one branch through
 
@@ -63,7 +64,7 @@ git config branch.<branch>.pr-size-ok "<reason>"
 git config branch.<branch>.pr-mix-ok "<reason>"
 ```
 
-The first covers the size check. The second covers the migration and moved-and-edited checks.
+The first covers the size check. The second covers the migration, moved-and-edited and comment checks.
 
 ## Agents
 
@@ -154,6 +155,10 @@ What was decided, and why. Newest at the bottom. Things tried and dropped belong
 | 2026-11-25 | Review rules live in a `reviewer` agent, not a `REVIEW.md` | The local `/code-review` does not read `REVIEW.md`. Only the hosted review does, from a committed file. |
 | 2026-11-25 | The reviewer reads rules from the files, not its own copy | A copy would drift. |
 | 2026-11-25 | The stash guard only matches where a command can start | It blocked a command that was only writing the words into this README. |
+| 2026-11-25 | Comments: none by default; a why goes in a test first, a comment second, the commit message always | About 16% of source lines in plug are comments and 2,820 comment lines name a ticket. Agents treat a stale comment as true and copy the style they see. |
+| 2026-11-25 | No ticket ids or TODO in new comments, checked at the gate | Git blame already links a line to its ticket and never goes stale. A TODO is a deferral with no owner. |
+| 2026-11-25 | Doc blocks stay allowed on exported functions | They help an agent choose a function when they say what the signature does not. |
+| 2026-11-25 | Not doing: a required marker on allowed comments, a comment writing skill, a bulk strip of old comments | Tighten when a problem shows up. A skill is not loaded while editing. A bulk strip is a diff nobody reviews. |
 
 ## Promoting this to a team repo
 
@@ -161,9 +166,9 @@ Everything here is personal on purpose. Nothing about AI coding process gets com
 
 | Today, in this repo | Where it goes when promoted | What has to change |
 |---|---|---|
-| `rules/pull-requests.md`, `rules/scope.md`, `rules/done.md` | The repo's `.claude/rules/`, or its `AGENTS.md` if teammates use other agents | Scope the Temporal line and the migration line to their paths. Drop anything the team did not agree. |
+| `rules/pull-requests.md`, `rules/scope.md`, `rules/comments.md`, `rules/done.md` | The repo's `.claude/rules/`, or its `AGENTS.md` if teammates use other agents | Scope the Temporal line and the migration line to their paths. Drop anything the team did not agree. |
 | `hooks/*.sh` and the `hooks` block in `settings.json` | Scripts in the repo, wired in the repo's `.claude/settings.json` | Point the commands at the repo copy instead of `~/.claude/hooks/`. The plug repo ignores most of `.claude/`, so its `.gitignore` needs an entry. |
-| The three gate checks in `pr-size.sh` | Also a check in continuous integration (CI) | A hook only covers Claude Code sessions. CI covers everyone. |
+| The four gate checks in `pr-size.sh` | Also a check in continuous integration (CI) | A hook only covers Claude Code sessions. CI covers everyone. |
 | `agents/verifier.md`, `agents/reviewer.md` | The repo's `.claude/agents/` | Replace the `~/.claude/rules/` paths in the reviewer with the repo's rule files. |
 | The body of `agents/reviewer.md` | `REVIEW.md` at the repo root | Only if the team turns on Anthropic's hosted Code Review. See the note below. |
 | `skills/` | The repo's `.claude/skills/` | Remove what is personal to my workflow. |

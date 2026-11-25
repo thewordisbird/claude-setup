@@ -11,4 +11,4 @@
 - When I say "discuss", "thoughts?", or "don't change anything yet", answer only. No edits, no tickets, no messages sent.
 - State a fact only if you verified it. Say where it came from. If you're guessing, say so.
 
-My other rules are in `~/.claude/rules/`: scope, pull requests, done, memory.
+My other rules are in `~/.claude/rules/`: scope, pull requests, comments, done, memory.
