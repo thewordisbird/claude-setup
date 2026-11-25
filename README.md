@@ -67,7 +67,19 @@ The first covers the size check. The second covers the migration and moved-and-e
 
 ## Agents
 
-- **`verifier`**: runs build, test and lint for every package a branch touched, compares the diff to the plan, and reports. It never edits files. It runs in a fresh context so it does not share the assumptions of the session that wrote the code.
+Each file defines a helper with its own fresh context and a fixed list of tools. Neither one edits files.
+
+- **`verifier`**: runs build, test and lint for every package a branch touched, compares the diff to the plan, and reports. Answers "does it run and match the plan".
+- **`reviewer`**: reads the diff cold and reports findings by severity. Answers "is the code right". It reads the rules from the files (`rules/pull-requests.md`, `rules/scope.md`, the repo's `AGENTS.md`) instead of carrying its own copy, and it checks the rules no script can. Every finding must name a concrete case, or it is not a finding.
+
+## The order things run in
+
+1. Plan, with each pull request named and sized
+2. Build. The stash guard and the size warning run here.
+3. `verifier`
+4. `reviewer`
+5. `gh pr create`. The gate checks run here.
+6. Review on the pull request (CodeRabbit, then a person)
 
 ## Skills
 
@@ -87,6 +99,40 @@ The first covers the size check. The second covers the migration and moved-and-e
 
 A rule earns a script when the same mistake happens twice.
 
+## Promoting this to a team repo
+
+Everything here is personal on purpose. Nothing about AI coding process gets committed to a shared repo until the team has agreed a process. This table is the list of what moves, and where, when that happens.
+
+| Today, in this repo | Where it goes when promoted | What has to change |
+|---|---|---|
+| `rules/pull-requests.md`, `rules/scope.md`, `rules/done.md` | The repo's `.claude/rules/`, or its `AGENTS.md` if teammates use other agents | Scope the Temporal line and the migration line to their paths. Drop anything the team did not agree. |
+| `hooks/*.sh` and the `hooks` block in `settings.json` | Scripts in the repo, wired in the repo's `.claude/settings.json` | Point the commands at the repo copy instead of `~/.claude/hooks/`. The plug repo ignores most of `.claude/`, so its `.gitignore` needs an entry. |
+| The three gate checks in `pr-size.sh` | Also a check in continuous integration (CI) | A hook only covers Claude Code sessions. CI covers everyone. |
+| `agents/verifier.md`, `agents/reviewer.md` | The repo's `.claude/agents/` | Replace the `~/.claude/rules/` paths in the reviewer with the repo's rule files. |
+| The body of `agents/reviewer.md` | `REVIEW.md` at the repo root | Only if the team turns on Anthropic's hosted Code Review. See the note below. |
+| `skills/` | The repo's `.claude/skills/` | Remove what is personal to my workflow. |
+| Ticket plans as Linear documents | To be decided with the team: stay in Linear, or `docs/plans/` in the repo | Six plan files are already on plug's main from before this was settled. |
+| `rules/memory.md`, `CLAUDE.md` | Stay personal | Nothing. |
+| The `pr-size-ok` and `pr-mix-ok` overrides | Stay local `git config` | Decide who may grant one. |
+
+### Why the review rules live in an agent for now
+
+Checked against the Claude Code docs on 2026-11-25:
+
+- The hosted Code Review on GitHub reads `REVIEW.md` at the repo root, from the base branch.
+- The local `/code-review` command does not read `REVIEW.md`. It follows `CLAUDE.md`.
+- The docs for `claude-code-action` do not mention `REVIEW.md`.
+- Nothing supports a `REVIEW.md` in the home folder.
+
+So a `REVIEW.md` only does something once it is committed to a repo that uses the hosted review. Until then the same content lives in `agents/reviewer.md`.
+
+## Not settled yet
+
+- The 250 line limit and the 90% similarity line are first guesses.
+- `verifier` and `reviewer` have not been run on a real ticket.
+- Not confirmed that a new session loads `~/.claude/rules/`.
+- A guard against editing `.env` files and applied migrations was drafted and left out. No evidence yet that the mistake happens.
+
 ## Trying a piece of this
 
 1. Copy the script into your own `~/.claude/hooks/` and make it executable.
@@ -97,4 +143,4 @@ The hooks need `jq` and `git`. The size hook compares against `origin/main`.
 
 ## Status
 
-Started 2026-11-25. The thresholds (250 lines, 90% similarity) are first guesses and will change. Feedback welcome through issues or pull requests.
+Started 2026-11-25. Feedback welcome through issues or pull requests.
