@@ -88,6 +88,21 @@ Each file defines a helper with its own fresh context and a fixed list of tools.
 - **`cleanup`**: end of ticket. Check the work is pushed, drop the ticket's memory notes, remove the worktree, archive the chat.
 - **`create-deferred-ticket`**: file a ticket for work that is being put off.
 - **`review-stack`**: set up multi ticket work as stacked pull requests and walk through the review.
+- **`no-trace`**: keep the current session out of trace exports.
+- **`export-traces`**: copy recent session transcripts to a local folder for evaluation. Only runs when I ask.
+
+## Traces
+
+Claude Code already writes every session to `~/.claude/projects/` on this machine. A trace is a copy of one of those files, set aside for evaluation. Copying is a separate step that I run, so a session can be left out before, during or after it.
+
+- **Off unless installed.** Nothing is copied until `export-traces` is run.
+- **Allow list.** `~/.claude/traces/allow` holds one folder path per line. Only sessions started under those folders are listed.
+- **Skip file.** `/no-trace` adds the current session id to `~/.claude/traces/skip`. The export never lists those.
+- **Look before copying.** The export prints date, id, folder and title for each session, then asks.
+
+Copies go to `~/.claude/traces/export`. They hold everything said in a session. The whole `traces/` folder is outside this repo and is not uploaded anywhere.
+
+The allow list is not enough on its own. Sessions about hiring or meeting notes also start in work folders, so read the list before saying yes.
 
 ## Rules in `rules/pull-requests.md` that no script checks yet
 
@@ -130,7 +145,11 @@ git config --get-regexp 'branch\..*\.pr-(size|mix)-ok'
 
 **4. Repeated corrections.** Each time I correct Claude on something I have corrected before, that is a rule that is not holding. It should become a hook, or the rule should be rewritten. Working looks like: this gets rare.
 
-What is not measured: how often the hooks fire. They do not write a log.
+**5. How often the hooks block.** Each block adds a line to `~/.claude/traces/hook-blocks.log`: time, session, hook, check, branch, folder. The size check runs after every edit, so one branch over the limit writes many lines. Count branches, not lines.
+
+```bash
+cut -f3,4,5 ~/.claude/traces/hook-blocks.log | sort -u | cut -f1,2 | sort | uniq -c
+```
 
 ## Decision log
 
@@ -159,6 +178,9 @@ What was decided, and why. Newest at the bottom. Things tried and dropped belong
 | 2026-11-25 | No ticket ids or TODO in new comments, checked at the gate | Git blame already links a line to its ticket and never goes stale. A TODO is a deferral with no owner. |
 | 2026-11-25 | Doc blocks stay allowed on exported functions | They help an agent choose a function when they say what the signature does not. |
 | 2026-11-25 | Not doing: a required marker on allowed comments, a comment writing skill, a bulk strip of old comments | Tighten when a problem shows up. A skill is not loaded while editing. A bulk strip is a diff nobody reviews. |
+| 2026-11-25 | Hooks write a local line each time they block | Without it there was no way to tell how often a check fires. |
+| 2026-11-25 | Traces are copied later by a script, not sent live | A live feed cannot be taken back. A later copy lets a person leave a session out at any point. |
+| 2026-11-25 | Trace copies stay on this machine for now | Decide where they go after reading a few exports. |
 
 ## Promoting this to a team repo
 
@@ -193,10 +215,13 @@ So a `REVIEW.md` only does something once it is committed to a repo that uses th
 - `verifier` and `reviewer` have not been run on a real ticket.
 - Not confirmed that a new session loads `~/.claude/rules/`.
 - A guard against editing `.env` files and applied migrations was drafted and left out. No evidence yet that the mistake happens.
+- Where trace copies go for evaluation, and what the evaluation is.
+- `/no-trace` reads the session id from `CLAUDE_CODE_SESSION_ID`. Checked in the desktop app only, not in the terminal.
+- The export does not copy subagent transcripts.
 
 ## Trying a piece of this
 
-1. Copy the script into your own `~/.claude/hooks/` and make it executable.
+1. Copy the script and `log-block.sh` into your own `~/.claude/hooks/` and make them executable.
 2. Copy the matching block from the `hooks` section of `settings.json` into yours.
 3. Start a new session.
 

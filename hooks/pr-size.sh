@@ -10,6 +10,7 @@ LIMIT=250
 MOVE_MIN=90   # a moved file under this % similarity counts as moved and edited
 mode=$1
 input=$(cat)
+. "$(dirname "$0")/log-block.sh"
 cwd=$(jq -r '.cwd // "."' <<<"$input")
 cd "$cwd" 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
@@ -30,6 +31,7 @@ if [ -z "$(git config "branch.$branch.pr-size-ok")" ]; then
     ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/tests/**' \
     | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
   if [ "$n" -gt "$LIMIT" ]; then
+    log_block "pr-size $mode" size
     echo "This branch is at $n changed lines. The limit is $LIMIT (tests and generated files not counted)." >&2
     echo "Stop here. Tell Justin the count and propose where to split into stacked pull requests. Do not continue or open the pull request until he answers." >&2
     echo "Also show Justin this line, word for word. To allow this one branch to go over, he runs: git config branch.$branch.pr-size-ok \"<reason>\"" >&2
@@ -46,6 +48,7 @@ if [ "$mode" = gate ] && [ -z "$(git config "branch.$branch.pr-mix-ok")" ]; then
       echo "This branch has a database migration mixed with other changes. A migration is its own pull request." >&2
       echo "Files that are not the migration:" >&2
       head -10 <<<"$other" | sed 's/^/  /' >&2
+      log_block "pr-size $mode" migration
       mix=1
     fi
   fi
@@ -55,6 +58,7 @@ if [ "$mode" = gate ] && [ -z "$(git config "branch.$branch.pr-mix-ok")" ]; then
   if [ -n "$moved" ]; then
     echo "This branch moves or renames files and also edits them. Moves go in their own pull request with no other change." >&2
     head -10 <<<"$moved" >&2
+    log_block "pr-size $mode" moved
     mix=1
   fi
 
@@ -69,6 +73,7 @@ if [ "$mode" = gate ] && [ -z "$(git config "branch.$branch.pr-mix-ok")" ]; then
   if [ -n "$bad" ]; then
     echo "This branch adds comments with a ticket id or a TODO. The ticket goes in the commit message. Deferred work gets a ticket, not a TODO." >&2
     head -10 <<<"$bad" >&2
+    log_block "pr-size $mode" comments
     mix=1
   fi
 
