@@ -1,60 +1,95 @@
 # Claude Code setup
 
-My personal Claude Code setup. This repo is my `~/.claude` folder, tracked so I can see how it changes and share it for feedback.
+A Claude Code setup that makes Claude write code more consistently. Rules say what to do. Scripts check the rules that a script can check.
 
-The goal is to make Claude write code more consistently, with rules a script can check, so that one day the same setup can run with less supervision.
+This repo is one person's `~/.claude` folder. Some files are personal. "Use this setup" says which files to copy and which to write yourself.
 
 ## What is here
 
 | Path | What it is |
 |---|---|
-| `CLAUDE.md` | Loaded into every session: how to talk to me and when not to act |
-| `rules/` | Standing rules, one topic per file, also loaded into every session: scope, pull requests, comments, done, memory |
-| `settings.json` | Claude Code settings, including which hooks run and when |
-| `hooks/` | Shell scripts Claude Code runs before or after a tool call |
-| `agents/` | Helper agents with their own context |
-| `skills/` | Step by step procedures Claude follows when asked |
+| `CLAUDE.md` | How Claude talks to the user and when it must not act. Personal. |
+| `rules/` | Standing rules, one topic per file. Claude Code loads all of them in every session. |
+| `settings.json` | Claude Code settings. The `hooks` block says which scripts run and when. The other keys are personal. |
+| `hooks/` | Shell scripts that Claude Code runs before or after a tool call |
+| `agents/` | Helper agents. Each one has a fresh context and a fixed list of tools. |
+| `skills/` | Procedures that Claude follows when a task calls for them |
 
-Everything else in `~/.claude` (transcripts, memory, caches, credentials) is ignored on purpose. See `.gitignore`.
+`.gitignore` keeps all other files in `~/.claude` out of the repo: transcripts, memory, caches, credentials.
 
-## Rules, skills and hooks
+## Use this setup
 
-Three ways to tell Claude what to do. They differ in when Claude sees them and how firmly they hold.
+Do not clone into `~/.claude`. You already have that folder, and it holds your own state.
+
+1. Clone to a different folder.
+
+   ```bash
+   gh repo clone thewordisbird/claude-setup ~/claude-setup
+   ```
+
+2. Copy the rules, hooks and agents. A file with the same name in your folder is replaced.
+
+   ```bash
+   cp -R ~/claude-setup/rules ~/claude-setup/hooks ~/claude-setup/agents ~/.claude/
+   ```
+
+3. Open `~/claude-setup/settings.json`. Copy the `PreToolUse` and `PostToolUse` entries from its `hooks` block into the `hooks` block of your own `~/.claude/settings.json`. Do not copy the full file.
+4. Write your own `~/.claude/CLAUDE.md`. Use the one here as an example.
+5. Copy the skills that you want from `skills/` into `~/.claude/skills/`.
+6. Start a new session. Ask Claude to run `git stash`. The stash guard blocks the command.
+
+To get later changes, run `git pull` in `~/claude-setup` and copy the files again.
+
+The hooks need `jq` and `git`. The size hook compares the branch with `origin/main`.
+
+### Change these for yourself
+
+| File | What to change |
+|---|---|
+| `rules/loop.md` | The "My word" list. It names the actions that need approval each time. |
+| `rules/memory.md` | Delete it if you want a different memory policy. |
+| `skills/start-ticket`, `cleanup`, `review-stack` | They use Linear and the tools of the Claude desktop app. |
+| `skills/export-traces` | It reads `~/.claude/traces/allow`. Put one folder path on each line. |
+
+These parts fit the plug repo and not other repos: the Prisma, Temporal, Terraform and HubSpot lines in `rules/pull-requests.md`, all of `rules/sentry.md`, and the `PLG-` pattern in `hooks/pr-size.sh`.
+
+## Rules, skills, hooks and agents
 
 | | What it is | When Claude sees it | How it holds |
 |---|---|---|---|
 | **Rule** | A standing statement, such as "a migration is its own pull request" | Every session | Claude reads it and usually obeys |
-| **Skill** | A procedure with steps, such as "how to start a ticket" | Only when the task calls for it | Claude reads it then and follows the steps |
-| **Hook** | A script | Never. Claude Code runs it | Enforced every time |
-
-A quick test for where something belongs:
+| **Skill** | A procedure with steps, such as "how to start a ticket" | When the task calls for it | Claude follows the steps |
+| **Hook** | A script | Never. Claude Code runs it. | Enforced every time |
+| **Agent** | A helper with its own context | When Claude starts it | It reports. It does not edit. |
 
 - "Always" or "never" is a rule.
 - "When I ask for X, do these steps" is a skill.
 - "This must never be skipped" is a hook.
 
-The rules here are `CLAUDE.md` and the files in `rules/`. None is scoped to a path, so all of them load at the start of every session. A rule moves up to a hook when the same mistake happens twice and a script can check it.
+A rule becomes a hook when the same mistake occurs twice and a script can check it.
 
 ## Hooks
 
-Hooks are run by Claude Code itself, not by the model. The model cannot skip them. A hook reads a small JSON description of the tool call on standard input. Exit code 0 means carry on. Exit code 2 blocks the call and hands the printed message to the model.
+Claude Code runs the hooks, not the model. The model cannot skip them. A hook reads a JSON description of the tool call on standard input. Exit code 0 lets the call continue. Exit code 2 blocks the call and gives the printed message to the model.
 
 | Hook | Runs | What it does |
 |---|---|---|
-| `guard-bash.sh` | Before every shell command | Blocks a bare `git stash` or `git stash pop`. The stash is shared across worktrees, so one session can pop another's changes. |
-| `pr-size.sh warn` | After every file edit | Stops Claude once the branch passes 250 changed lines against main |
-| `pr-size.sh gate` | Before `gh pr create` | Blocks the pull request if any of the four checks below fail |
+| `guard-bash.sh` | Before each shell command | Blocks `git stash` and `git stash pop` without a tag. All worktrees share one stash, so one session can take the changes of a different session. |
+| `pr-size.sh warn` | After each file edit | Stops Claude when the branch is over 250 changed lines. A block at the pull request comes after the code exists. |
+| `pr-size.sh gate` | Before `gh pr create` | Blocks the pull request if one of the four checks fails |
 
 The four checks at the gate:
 
-1. **Size.** At most 250 changed lines (added plus deleted). Tests, the lockfile, snapshots and generated code are not counted.
-2. **Migration alone.** A diff that touches `prisma/migrations/` may only touch that and `.prisma` schema files.
-3. **Moved and edited.** A file that is moved or renamed must stay at least 90% the same. Moves go in their own pull request.
-4. **Comments.** No added comment in a code file may contain a ticket id or a `TODO`. Strings and existing comments are left alone.
+1. **Size.** At most 250 changed lines, added plus deleted. Comments count. Tests, the lockfile, snapshots and generated code do not count.
+2. **Migration alone.** A diff that touches `prisma/migrations/` touches only that folder and `.prisma` schema files.
+3. **Moved and edited.** A moved or renamed file stays at least 90% the same.
+4. **Comments.** An added comment in a code file has no ticket id and no `TODO`.
 
-### Letting one branch through
+Each block adds one line to `~/.claude/traces/hook-blocks.log`: time, session, hook, check, branch, folder. `log-block.sh` writes the line.
 
-When a hook blocks, it prints the exact command. For reference:
+### Let one branch through
+
+A hook that blocks prints the command for that branch.
 
 ```bash
 git config branch.<branch>.pr-size-ok "<reason>"
@@ -64,68 +99,50 @@ git config branch.<branch>.pr-size-ok "<reason>"
 git config branch.<branch>.pr-mix-ok "<reason>"
 ```
 
-The first covers the size check. The second covers the migration, moved-and-edited and comment checks.
+The first command covers the size check. The second covers the migration, moved-and-edited and comment checks.
 
 ## Agents
 
-Each file defines a helper with its own fresh context and a fixed list of tools. Neither one edits files.
-
-- **`verifier`**: runs build, test and lint for every package a branch touched, compares the diff to the plan, and reports. Answers "does it run and match the plan".
-- **`reviewer`**: reads the diff cold and reports findings by severity. Answers "is the code right". It reads the rules from the files (`rules/pull-requests.md`, `rules/scope.md`, the repo's `AGENTS.md`) instead of carrying its own copy, and it checks the rules no script can. Every finding must name a concrete case, or it is not a finding.
+- **`consultant`**: challenges a plan before code is written. It checks the plan's facts against the code.
+- **`verifier`**: runs build, test and lint for each package that a branch touched, and reports pass or fail.
+- **`reviewer`**: reads the diff and reports findings by severity. It reads the rules from the rule files, so it has no copy that can go out of date. A finding must name a concrete case.
 
 ## The order things run in
 
-1. Plan, with each pull request named and sized
-2. Build. The stash guard and the size warning run here.
-3. `verifier`
-4. `reviewer`
-5. `gh pr create`. The gate checks run here.
-6. Review on the pull request (CodeRabbit, then a person)
+1. Plan. The plan names each pull request and its size.
+2. `consultant`, for single-ticket work
+3. Build. The stash guard and the size warning run here.
+4. `verifier`
+5. `reviewer`, then fixes, at most two rounds
+6. `gh pr create`. The gate checks run here.
+7. Review on the pull request. A merge needs the user's word.
+
+`rules/loop.md` and `rules/done.md` hold the full rules for this loop.
 
 ## Skills
 
-- **`start-ticket`**: pin a session to a Linear ticket, get onto its branch, load its plan.
-- **`cleanup`**: end of ticket. Check the work is pushed, drop the ticket's memory notes, remove the worktree, archive the chat.
-- **`create-deferred-ticket`**: file a ticket for work that is being put off.
-- **`review-stack`**: set up multi ticket work as stacked pull requests and walk through the review.
+- **`start-ticket`**: attach a session to a Linear ticket, go to its branch, load its plan.
+- **`create-ticket`**: create a Linear ticket for planned work, a fix, or deferred work.
+- **`review-stack`**: set up multi-ticket work as stacked pull requests and go through the review.
+- **`cleanup`**: end of ticket. Check that the work is pushed, delete the ticket's memory notes, remove the worktree, archive the chat.
 - **`no-trace`**: keep the current session out of trace exports.
-- **`export-traces`**: copy recent session transcripts to a local folder for evaluation. Only runs when I ask.
+- **`export-traces`**: copy recent session transcripts to a local folder for evaluation.
 
 ## Traces
 
-Claude Code already writes every session to `~/.claude/projects/` on this machine. A trace is a copy of one of those files, set aside for evaluation. Copying is a separate step that I run, so a session can be left out before, during or after it.
+Claude Code writes each session to `~/.claude/projects/` on your machine. A trace is a copy of one of those files, kept for evaluation. The copy is a separate step that you run, so you can leave a session out at any time.
 
-- **Off unless installed.** Nothing is copied until `export-traces` is run.
-- **Allow list.** `~/.claude/traces/allow` holds one folder path per line. Only sessions started under those folders are listed.
-- **Skip file.** `/no-trace` adds the current session id to `~/.claude/traces/skip`. The export never lists those.
-- **Look before copying.** The export prints date, id, folder and title for each session, then asks.
+- **Allow list.** `~/.claude/traces/allow` holds one folder path on each line. The export lists only sessions that started below those folders.
+- **Skip file.** `/no-trace` adds the current session id to `~/.claude/traces/skip`. The export does not list those sessions.
+- **Read, then copy.** The export prints the date, id, folder and title of each session, then asks.
 
-Copies go to `~/.claude/traces/export`. They hold everything said in a session. The whole `traces/` folder is outside this repo and is not uploaded anywhere.
+Copies go to `~/.claude/traces/export`. A copy holds all text of the session. The `traces/` folder is not in this repo. Do not upload it.
 
-The allow list is not enough on its own. Sessions about hiring or meeting notes also start in work folders, so read the list before saying yes.
-
-## Rules in `rules/pull-requests.md` that no script checks yet
-
-- Refactors with no file move still go alone, with no behaviour change.
-- Infrastructure and config land before the code that needs them.
-- Dependency upgrades go alone.
-- New behaviour merges switched off behind a flag.
-- A change to Temporal workflow code says whether running workflows are affected.
-- One ticket per pull request.
-
-A rule earns a script when the same mistake happens twice.
+The allow list is not sufficient. Sessions about hiring or meeting notes also start in work folders. Read the list before you say yes.
 
 ## How to tell it is working
 
-Four things to watch. Check them every couple of weeks.
-
-**1. Pull request size.** The share of my merged commits at or under 250 changed lines, counted the way the hook counts.
-
-| Date | Last 60 commits on main | At or under 250 | Median | Largest |
-|---|---|---|---|---|
-| 2026-11-25 (before the hooks) | 60 | 47 (78%) | 69 | 1,520 |
-
-Working looks like: the share goes up and the largest comes down. Run this from the repo to get a new row:
+**Pull request size.** The share of your merged commits at or below 250 changed lines. Run this in the work repo.
 
 ```bash
 git log origin/main --author="$(git config user.name)" -60 --pretty='format:@%h' --numstat -- . \
@@ -135,98 +152,31 @@ git log origin/main --author="$(git config user.name)" -60 --pretty='format:@%h'
   | sort -n | awk '{ a[NR] = $1; if ($1 <= 250) u++ } END { print "commits: " NR "  under 250: " u "  median: " a[int((NR + 1) / 2)] "  largest: " a[NR] }'
 ```
 
-**2. Overrides.** Every time a branch is let through, it leaves a line in git config. Many overrides means the limit is wrong or the plans are not splitting work.
+**Overrides.** Many overrides show that the limit is wrong or that the plans do not split the work.
 
 ```bash
 git config --get-regexp 'branch\..*\.pr-(size|mix)-ok'
 ```
 
-**3. What the pull request review still finds.** After `verifier` and `reviewer` have run locally, count the real problems CodeRabbit or a person finds on the pull request. Working looks like: that number falls. If it does not, the local review is not earning its place. Nothing counts this yet. It is a note per pull request for now.
-
-**4. Repeated corrections.** Each time I correct Claude on something I have corrected before, that is a rule that is not holding. It should become a hook, or the rule should be rewritten. Working looks like: this gets rare.
-
-**5. How often the hooks block.** Each block adds a line to `~/.claude/traces/hook-blocks.log`: time, session, hook, check, branch, folder. The size check runs after every edit, so one branch over the limit writes many lines. Count branches, not lines.
+**Blocks.** The size check runs after each edit, so one branch writes many lines. This command counts branches.
 
 ```bash
 cut -f3,4,5 ~/.claude/traces/hook-blocks.log | sort -u | cut -f1,2 | sort | uniq -c
 ```
 
-## Decision log
+**Repeated corrections.** A correction that you make twice shows a rule that does not hold. Make it a hook, or write the rule again.
 
-What was decided, and why. Newest at the bottom. Things tried and dropped belong here too.
+## Moving this to a team repo
 
-| Date | Decision | Why |
+No file here is in a team repo. This table shows where each part goes when a team agrees a process.
+
+| In this repo | Where it goes | What changes |
 |---|---|---|
-| 2026-11-25 | Start with hooks and a verifier agent, not more written rules | A rule is advice. A hook runs every time. |
-| 2026-11-25 | Pull request limit of 250 changed lines | 13 of my last 60 commits were over, up to 1,520 lines. Those are the ones I do not review critically. |
-| 2026-11-25 | Count comments toward the limit; do not count tests | Comments cost review attention too. Counting tests would push Claude to write fewer. |
-| 2026-11-25 | Check size after every edit as well as at the pull request | A block at the pull request arrives after the code exists. |
-| 2026-11-25 | Dropped: lint after every edit | 5 to 6 seconds per file, passed a deliberately sloppy file, and only worked in six packages. The verifier runs lint once instead. |
-| 2026-11-25 | Keep the guard on bare `git stash` | About 24 bare stash or pop calls in 60 days of sessions. The stash is shared across worktrees. |
-| 2026-11-25 | Dropped: guard against `pnpm install` inside a package | No clear case found in 60 days of sessions, and the draft blocked legitimate installs at a worktree root. |
-| 2026-11-25 | Left out: guard against editing `.env` files and applied migrations | Not checked whether the mistake happens. Add it if it does, twice. |
-| 2026-11-25 | Migration alone, and moved-and-edited, checked at the pull request gate | Both are yes or no checks on a diff. The 90% similarity line leaves room for import path fixes after a move. |
-| 2026-11-25 | No memory notes for a single ticket's work; `cleanup` deletes them | The memory index only loads 200 lines and had 219. Finished work is already in git and Linear. Swept 225 notes down to 157. |
-| 2026-11-25 | Ticket plans stay as Linear documents; retired the `hauler-linear-plan` skill | Committing plans to the repo is a process change the team has not agreed. |
-| 2026-11-25 | Nothing about AI coding process is committed to a team repo yet | Wait until a process is written down and the team agrees. |
-| 2026-11-25 | Track `~/.claude` itself as this repo, with an allowlist | No copies or install step. Memory and transcripts stay out because they hold personal details. |
-| 2026-11-25 | Split rules into `rules/`, one topic per file, none path scoped | Per-topic history and easier sharing. Unscoped because a scoped rule is absent during planning. |
-| 2026-11-25 | Review rules live in a `reviewer` agent, not a `REVIEW.md` | The local `/code-review` does not read `REVIEW.md`. Only the hosted review does, from a committed file. |
-| 2026-11-25 | The reviewer reads rules from the files, not its own copy | A copy would drift. |
-| 2026-11-25 | The stash guard only matches where a command can start | It blocked a command that was only writing the words into this README. |
-| 2026-11-25 | Comments: none by default; a why goes in a test first, a comment second, the commit message always | About 16% of source lines in plug are comments and 2,820 comment lines name a ticket. Agents treat a stale comment as true and copy the style they see. |
-| 2026-11-25 | No ticket ids or TODO in new comments, checked at the gate | Git blame already links a line to its ticket and never goes stale. A TODO is a deferral with no owner. |
-| 2026-11-25 | Doc blocks stay allowed on exported functions | They help an agent choose a function when they say what the signature does not. |
-| 2026-11-25 | Not doing: a required marker on allowed comments, a comment writing skill, a bulk strip of old comments | Tighten when a problem shows up. A skill is not loaded while editing. A bulk strip is a diff nobody reviews. |
-| 2026-11-25 | Hooks write a local line each time they block | Without it there was no way to tell how often a check fires. |
-| 2026-11-25 | Traces are copied later by a script, not sent live | A live feed cannot be taken back. A later copy lets a person leave a session out at any point. |
-| 2026-11-25 | Trace copies stay on this machine for now | Decide where they go after reading a few exports. |
+| `rules/pull-requests.md`, `scope.md`, `comments.md`, `docs.md`, `done.md` | The repo's `.claude/rules/`, or its `AGENTS.md` | Remove the lines that the team did not agree |
+| `hooks/` and the `hooks` block | Scripts in the repo and the repo's `.claude/settings.json` | Point the commands at the repo copy |
+| The four gate checks | Also a check in continuous integration (CI) | A hook covers only Claude Code sessions |
+| `agents/` | The repo's `.claude/agents/` | Replace the `~/.claude/rules/` paths with the repo's rule files |
+| `skills/` | The repo's `.claude/skills/` | Remove the personal steps |
+| `CLAUDE.md`, `rules/memory.md`, `rules/loop.md` | Stay personal | No change |
 
-## Promoting this to a team repo
-
-Everything here is personal on purpose. Nothing about AI coding process gets committed to a shared repo until the team has agreed a process. This table is the list of what moves, and where, when that happens.
-
-| Today, in this repo | Where it goes when promoted | What has to change |
-|---|---|---|
-| `rules/pull-requests.md`, `rules/scope.md`, `rules/comments.md`, `rules/done.md` | The repo's `.claude/rules/`, or its `AGENTS.md` if teammates use other agents | Scope the Temporal line and the migration line to their paths. Drop anything the team did not agree. |
-| `hooks/*.sh` and the `hooks` block in `settings.json` | Scripts in the repo, wired in the repo's `.claude/settings.json` | Point the commands at the repo copy instead of `~/.claude/hooks/`. The plug repo ignores most of `.claude/`, so its `.gitignore` needs an entry. |
-| The four gate checks in `pr-size.sh` | Also a check in continuous integration (CI) | A hook only covers Claude Code sessions. CI covers everyone. |
-| `agents/verifier.md`, `agents/reviewer.md` | The repo's `.claude/agents/` | Replace the `~/.claude/rules/` paths in the reviewer with the repo's rule files. |
-| The body of `agents/reviewer.md` | `REVIEW.md` at the repo root | Only if the team turns on Anthropic's hosted Code Review. See the note below. |
-| `skills/` | The repo's `.claude/skills/` | Remove what is personal to my workflow. |
-| Ticket plans as Linear documents | To be decided with the team: stay in Linear, or `docs/plans/` in the repo | Six plan files are already on plug's main from before this was settled. |
-| `rules/memory.md`, `CLAUDE.md` | Stay personal | Nothing. |
-| The `pr-size-ok` and `pr-mix-ok` overrides | Stay local `git config` | Decide who may grant one. |
-
-### Why the review rules live in an agent for now
-
-Checked against the Claude Code docs on 2026-11-25:
-
-- The hosted Code Review on GitHub reads `REVIEW.md` at the repo root, from the base branch.
-- The local `/code-review` command does not read `REVIEW.md`. It follows `CLAUDE.md`.
-- The docs for `claude-code-action` do not mention `REVIEW.md`.
-- Nothing supports a `REVIEW.md` in the home folder.
-
-So a `REVIEW.md` only does something once it is committed to a repo that uses the hosted review. Until then the same content lives in `agents/reviewer.md`.
-
-## Not settled yet
-
-- The 250 line limit and the 90% similarity line are first guesses.
-- `verifier` and `reviewer` have not been run on a real ticket.
-- Not confirmed that a new session loads `~/.claude/rules/`.
-- A guard against editing `.env` files and applied migrations was drafted and left out. No evidence yet that the mistake happens.
-- Where trace copies go for evaluation, and what the evaluation is.
-- `/no-trace` reads the session id from `CLAUDE_CODE_SESSION_ID`. Checked in the desktop app only, not in the terminal.
-- The export does not copy subagent transcripts.
-
-## Trying a piece of this
-
-1. Copy the script and `log-block.sh` into your own `~/.claude/hooks/` and make them executable.
-2. Copy the matching block from the `hooks` section of `settings.json` into yours.
-3. Start a new session.
-
-The hooks need `jq` and `git`. The size hook compares against `origin/main`.
-
-## Status
-
-Started 2026-11-25. Feedback welcome through issues or pull requests.
+The review rules are in `agents/reviewer.md` and not in a `REVIEW.md` file. The local `/code-review` command does not read `REVIEW.md`. Only the hosted Code Review on GitHub reads it, from the repo root.

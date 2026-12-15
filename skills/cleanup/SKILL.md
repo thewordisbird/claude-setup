@@ -5,7 +5,7 @@ description: Wrap up a finished ticket — verify the work is safely pushed, the
 
 # Cleanup — end-of-ticket worktree + session teardown
 
-Justin runs one pinned ticket per session in its own git worktree
+The user runs one pinned ticket per session in its own git worktree
 (`.claude/worktrees/<name>`). When the ticket is done, this skill tears the
 session down safely: it confirms nothing will be lost, then archives the session
 — which stops the process, removes the worktree, and files the chat under

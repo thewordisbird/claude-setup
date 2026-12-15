@@ -5,7 +5,7 @@ description: Pin this session to a Linear ticket and set up its branch. Use when
 
 # Start ticket: pin a session to a Linear ticket
 
-Justin runs one pinned ticket per session in its own git worktree
+The user runs one pinned ticket per session in its own git worktree
 (`.claude/worktrees/<name>`). This skill boots that session: fetch the ticket,
 get the worktree onto the ticket's own git branch (the `gitBranchName` Linear
 generated, so commits and PRs auto-link back to the ticket), load the plan
@@ -18,7 +18,7 @@ if the ticket has one, then start work. `/cleanup` is the matching teardown.
 `get_issue` with the identifier (e.g. `PLG-1234`). You need:
 
 - `gitBranchName`, the branch this session must end up on
-  (e.g. `justin/plg-1234-some-slug`)
+  (e.g. `<name>/plg-1234-some-slug`)
 - title, description, `status`, `project`
 - `documents`, attached Linear docs; a plan doc is titled `Plan: <ID> — <slug>`
 
@@ -57,7 +57,7 @@ Then handle whichever case applies:
 
   Use `git worktree add .claude/worktrees/<dir> <branch>` instead when the
   branch already exists. `<dir>` is the branch's final path segment (the part
-  after `justin/`). Then `EnterWorktree` with `path` to move the session in.
+  after `<name>/`). Then `EnterWorktree` with `path` to move the session in.
 - **Current branch is a different ticket's branch with work on it.** Don't
   touch it; stop and ask. The user probably wants a fresh session.
 
@@ -89,6 +89,6 @@ Not every ticket has one; check `documents` from step 1.
 Report a one-line boot summary (ticket, branch, plan found or not), then
 proceed with the standard flow: plan the ticket as small independently
 reviewable commits, implement one commit's worth, then STOP without committing
-so Justin can review the diff in his editor. Commit only on explicit go-ahead,
+so the user can review the diff in their editor. Commit only on explicit go-ahead,
 one sub-step at a time. Teardown when the ticket is done is `/cleanup`, not
 this skill.

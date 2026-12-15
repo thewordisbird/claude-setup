@@ -3,7 +3,7 @@
 #   pr-size.sh warn  -> after each edit: size check only.
 #   pr-size.sh gate  -> before 'gh pr create': size, migration alone, moved-and-edited, comment check.
 # Size: at most LIMIT changed lines (added + deleted). Not counted: tests, lockfile, snapshots, generated code.
-# Justin's overrides for one branch:
+# The user's overrides for one branch:
 #   git config branch.<branch>.pr-size-ok "<reason>"   size
 #   git config branch.<branch>.pr-mix-ok  "<reason>"   migration, moved-and-edited and comment checks
 LIMIT=250
@@ -33,8 +33,8 @@ if [ -z "$(git config "branch.$branch.pr-size-ok")" ]; then
   if [ "$n" -gt "$LIMIT" ]; then
     log_block "pr-size $mode" size
     echo "This branch is at $n changed lines. The limit is $LIMIT (tests and generated files not counted)." >&2
-    echo "Stop here. Tell Justin the count and propose where to split into stacked pull requests. Do not continue or open the pull request until he answers." >&2
-    echo "Also show Justin this line, word for word. To allow this one branch to go over, he runs: git config branch.$branch.pr-size-ok \"<reason>\"" >&2
+    echo "Stop here. Tell the user the count and propose where to split into stacked pull requests. Do not continue or open the pull request until they answer." >&2
+    echo "Also show the user this line, word for word. To allow this one branch to go over, they run: git config branch.$branch.pr-size-ok \"<reason>\"" >&2
     fail=1
   fi
 fi
@@ -78,8 +78,8 @@ if [ "$mode" = gate ] && [ -z "$(git config "branch.$branch.pr-mix-ok")" ]; then
   fi
 
   if [ -n "$mix" ]; then
-    echo "Stop here. Tell Justin what was found and how you would fix it. Do not open the pull request until he answers." >&2
-    echo "Also show Justin this line, word for word. To allow it on this one branch, he runs: git config branch.$branch.pr-mix-ok \"<reason>\"" >&2
+    echo "Stop here. Tell the user what was found and how you would fix it. Do not open the pull request until they answer." >&2
+    echo "Also show the user this line, word for word. To allow it on this one branch, they run: git config branch.$branch.pr-mix-ok \"<reason>\"" >&2
     fail=1
   fi
 fi
