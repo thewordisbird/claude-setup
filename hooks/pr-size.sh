@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks a branch against main. Exit 2 blocks and shows the message to Claude.
 #   pr-size.sh warn  -> after each edit: size check only.
-#   pr-size.sh gate  -> before 'gh pr create': size, migration alone, moved-and-edited, comment check.
+#   pr-size.sh gate  -> before 'gh pr create' and 'git push': size, migration alone, moved-and-edited, comment check.
 # Size: at most LIMIT changed lines (added + deleted). Not counted: tests, lockfile, snapshots, generated code.
 # The user's overrides for one branch:
 #   git config branch.<branch>.pr-size-ok "<reason>"   size
@@ -16,7 +16,7 @@ cd "$cwd" 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
 if [ "$mode" = gate ]; then
-  jq -r '.tool_input.command // ""' <<<"$input" | grep -q 'gh pr create' || exit 0
+  jq -r '.tool_input.command // ""' <<<"$input" | grep -Eq 'gh pr create|(^|[;&|(])[[:space:]]*git push' || exit 0
 fi
 
 branch=$(git branch --show-current)

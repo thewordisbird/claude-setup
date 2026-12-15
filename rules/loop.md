@@ -8,6 +8,7 @@
 - Stop only for an action under "My word", or when you cannot continue: a missing permission, a failed signing, a blocked secret.
 
 ## Plan
+- Write the plan from `origin/main`, not from the working tree. Fetch first.
 - Single-ticket work: write the plan, then give it to the consultant agent. Do not wait for me.
 - Record each objection and your decision on it. A "blocking" objection changes the plan, or you tell me why not.
 - Keep the same consultant for the session. Put each later decision to it before you act: a direction change, a cut, a split.

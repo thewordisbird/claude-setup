@@ -76,7 +76,7 @@ Claude Code runs the hooks, not the model. The model cannot skip them. A hook re
 |---|---|---|
 | `guard-bash.sh` | Before each shell command | Blocks `git stash` and `git stash pop` without a tag. All worktrees share one stash, so one session can take the changes of a different session. |
 | `pr-size.sh warn` | After each file edit | Stops Claude when the branch is over 250 changed lines. A block at the pull request comes after the code exists. |
-| `pr-size.sh gate` | Before `gh pr create` | Blocks the pull request if one of the four checks fails |
+| `pr-size.sh gate` | Before `gh pr create` and `git push` | Blocks the command if one of the four checks fails |
 
 The four checks at the gate:
 
@@ -114,7 +114,7 @@ The first command covers the size check. The second covers the migration, moved-
 3. Build. The stash guard and the size warning run here.
 4. `verifier`
 5. `reviewer`, then fixes, at most two rounds
-6. `gh pr create`. The gate checks run here.
+6. `git push` and `gh pr create`. The gate checks run here.
 7. Review on the pull request. A merge needs the user's word.
 
 `rules/loop.md` and `rules/done.md` hold the full rules for this loop.
