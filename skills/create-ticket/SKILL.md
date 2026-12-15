@@ -1,6 +1,6 @@
 ---
 name: create-ticket
-description: Create a Linear ticket in Justin's format. Use for every new Linear ticket: planned work, a fix, a "No code" task, and deferred work ("ticket this for later", "defer this", "file a follow-up ticket", a review finding or cut scope that is put off). Covers when a ticket is right, the duplicate check, placement, the title, the description, agent notes, and when a plan document is needed.
+description: Create a Linear ticket in the user's format. Use for every new Linear ticket: planned work, a fix, a "No code" task, and deferred work ("ticket this for later", "defer this", "file a follow-up ticket", a review finding or cut scope that is put off). Covers when a ticket is right, the duplicate check, placement, the title, the description, agent notes, and when a plan document is needed.
 ---
 
 # Create a ticket
@@ -17,14 +17,14 @@ both, and keep each part short.
   milestone stays one line on the project. A ticket written early is out of date
   when the work starts.
 - **A problem with no measured fact gets a measurement ticket first**, not a fix.
-- A new ticket under a parent needs Justin's word each time.
+- A new ticket under a parent needs the user's word each time.
 
 ## 2. Before you create it
 
 1. **Search for a duplicate** with `list_issues` (two or three key words). If one
    exists, update it or link it. Do not create a second ticket.
 2. **Pick the placement**, in this order:
-   - Justin said where it goes: that wins.
+   - The user said where it goes: that wins.
    - Deferred from the ticket in work (hardening, cut scope, a review finding):
      child of that ticket (`parentId`), same project.
    - Found while working, but it belongs to a different area: the project that
@@ -79,7 +79,7 @@ Keep only what saves the next session real work:
   2026-12-14").
 - Where to start: the files, routes, workflow types, table names, ids.
 - What was not checked, and what is a guess.
-- What needs Justin's word (a production write, a HubSpot write, a delete).
+- What needs the user's word (a production write, a HubSpot write, a delete).
 
 Never write a secret, a token or a person's contact details. Do not write a plan
 here. The session that starts the ticket plans against the code as it is then.
@@ -116,5 +116,5 @@ No plan file goes into the repository.
 
 ## 9. Report
 
-Give Justin each ticket as a link with its title next to the id, the placement,
+Give the user each ticket as a link with its title next to the id, the placement,
 and any priority you set with its reason.
